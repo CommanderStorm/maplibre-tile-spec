@@ -309,7 +309,8 @@ function encodePage(values: Uint32Array, start: number, pageValues: number, out:
             const index = maxWidth - width;
             const needed = exceptionCounts[index] + numExceptions;
             if ((exceptions[index]?.length ?? 0) < needed) {
-                const grown = new Uint32Array(Math.max(needed * 2, 32));
+                // A multiple of 32, as the reference grows it, so the last group of 32 always fits.
+                const grown = new Uint32Array((needed * 2 + 31) & ~31);
                 if (exceptions[index]) grown.set(exceptions[index]);
                 exceptions[index] = grown;
             }
@@ -344,13 +345,8 @@ function encodePage(values: Uint32Array, start: number, pageValues: number, out:
         const size = exceptionCounts[k];
         if (size === 0) continue;
         out[outPos++] = size;
-        const roundedUp = (size + 31) & ~31;
-        if (exceptions[k].length < roundedUp) {
-            const grown = new Uint32Array(roundedUp);
-            grown.set(exceptions[k].subarray(0, size));
-            exceptions[k] = grown;
-        }
-        exceptions[k].fill(0, size, roundedUp);
+        // Clear the rest of the last group, which may hold values from an earlier page.
+        exceptions[k].fill(0, size, (size + 31) & ~31);
         let j = 0;
         while (j < size) {
             fastPack32(exceptions[k], j, out, outPos, k);
