@@ -7,11 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.2](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-v0.9.1...rust-mlt-v0.9.2) - 2026-12-06
+
+### Fixed
+
+- *(rust)* update geo to 0.34, so dependents leave i_overlay 4.5.2 ([#2180](https://github.com/maplibre/maplibre-tile-spec/pull/2180))
+
+### Other
+
+- *(rust)* release mlt v0.9.1 ([#2168](https://github.com/maplibre/maplibre-tile-spec/pull/2168))
+
 ## [0.9.1](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-v0.9.0...rust-mlt-v0.9.1) - 2026-12-01
 
 ### Added
 
 - *(mlt)* cap elevated terrain intersections and add --flat-ground for city meshes ([#2164](https://github.com/maplibre/maplibre-tile-spec/pull/2164))
+
+### Fixed
+
+- *(mlt)* outline --flat-ground blocks by what lies above the ground ([#2166](https://github.com/maplibre/maplibre-tile-spec/pull/2166))
 
 ## [0.9.0](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-v0.8.0...rust-mlt-v0.9.0) - 2026-12-01
 
