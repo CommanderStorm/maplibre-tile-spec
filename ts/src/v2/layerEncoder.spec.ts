@@ -2,8 +2,10 @@ import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { concatenateBuffers } from "../encoding/encodingUtils.ts";
 import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
-import { decodeLayer02, GEOMETRY_TYPE_MESH, GeoLayout02, type LayerHeader02 } from "./layerDecoder.ts";
-import { encodeLayerHeader02 } from "./layerEncoder.ts";
+import { GeoLayout02 } from "./geometryDecoder.ts";
+import { decodeLayerHeader02, GEOMETRY_TYPE_MESH, type LayerHeader02 } from "./layerDecoder.ts";
+import { encodeLayer02, encodeLayerHeader02 } from "./layerEncoder.ts";
+import { LineGuess02, StartGuess02 } from "./predictedDecoder.ts";
 import { bitsOf, readSynthetic, V2_SYNTHETICS, v2LayerBodies } from "./v2TestUtils.ts";
 
 const POINTS_HEADER: LayerHeader02 = {
@@ -22,7 +24,7 @@ function withRest(header: LayerHeader02, rest: number[]): Uint8Array {
 describe("v2 layer header", () => {
     it("round-trips a uniform point layer and leaves the bytes after the layout byte", () => {
         const rest = [0xde, 0xad, 0xbe, 0xef];
-        expect(decodeLayer02(withRest(POINTS_HEADER, rest))).toEqual({
+        expect(decodeLayerHeader02(withRest(POINTS_HEADER, rest))).toEqual({
             header: POINTS_HEADER,
             sharedPresence: [],
             rest: new Uint8Array(rest),
@@ -37,7 +39,11 @@ describe("v2 layer header", () => {
             featureCount: 0,
             geometryLayout: GeoLayout02.MultiPolygons,
         };
-        expect(decodeLayer02(withRest(header, []))).toEqual({ header, sharedPresence: [], rest: new Uint8Array() });
+        expect(decodeLayerHeader02(withRest(header, []))).toEqual({
+            header,
+            sharedPresence: [],
+            rest: new Uint8Array(),
+        });
     });
 
     it("round-trips a line layer with m-values and the largest extent and feature count", () => {
@@ -50,7 +56,7 @@ describe("v2 layer header", () => {
             geometryLayout: GeoLayout02.Lines,
         };
         const rest = [0x01];
-        expect(decodeLayer02(withRest(header, rest))).toEqual({
+        expect(decodeLayerHeader02(withRest(header, rest))).toEqual({
             header,
             sharedPresence: [],
             rest: new Uint8Array(rest),
@@ -65,7 +71,7 @@ describe("v2 layer header", () => {
             geometryLayout: GeoLayout02.Meshes,
         };
         const rest = [0x00, 0x10];
-        expect(decodeLayer02(withRest(header, rest))).toEqual({
+        expect(decodeLayerHeader02(withRest(header, rest))).toEqual({
             header,
             sharedPresence: [],
             rest: new Uint8Array(rest),
@@ -92,11 +98,44 @@ describe("v2 shared presence fields", () => {
         const fixtures = readdirSync(V2_SYNTHETICS).filter((file) => file.endsWith(".mlt"));
         it.each(fixtures)("%s", (file) => {
             const [body] = v2LayerBodies(readSynthetic(file));
-            const { header, sharedPresence, rest } = decodeLayer02(body);
+            const { header, sharedPresence, rest } = decodeLayerHeader02(body);
 
             expect(encodeLayerHeader02(header, sharedPresence.map(bitsOf))).toEqual(
                 body.subarray(0, body.length - rest.length),
             );
         });
+    });
+});
+
+describe("encodeLayer02", () => {
+    it("writes the body of point.mlt", () => {
+        const header: LayerHeader02 = { ...POINTS_HEADER, extent: 64 };
+        const geometry = { types: Uint8Array.of(GEOMETRY_TYPE.POINT), vertices: Int32Array.of(13, 42) };
+        const predicted = {
+            startGuess: StartGuess02.Previous,
+            lineGuess: LineGuess02.Previous,
+            copies: false,
+            lineReferences: false,
+            runAligned: false,
+        };
+        expect(encodeLayer02(header, geometry, predicted)).toEqual(v2LayerBodies(readSynthetic("point.mlt"))[0]);
+    });
+
+    it("writes the body of points_run_aligned.mlt", () => {
+        const header: LayerHeader02 = { ...POINTS_HEADER, extent: 64, featureCount: 4 };
+        const geometry = {
+            types: new Uint8Array(4).fill(GEOMETRY_TYPE.POINT),
+            vertices: Int32Array.of(13, 42, 11, 52, 71, 72, 61, 22),
+        };
+        const predicted = {
+            startGuess: StartGuess02.Previous,
+            lineGuess: LineGuess02.Previous,
+            copies: false,
+            lineReferences: false,
+            runAligned: true,
+        };
+        expect(encodeLayer02(header, geometry, predicted)).toEqual(
+            v2LayerBodies(readSynthetic("points_run_aligned.mlt"))[0],
+        );
     });
 });

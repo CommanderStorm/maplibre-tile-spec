@@ -1,6 +1,8 @@
 import { decodePresence, PresenceCoding } from "../codecs/presence.ts";
 import { decodeString } from "../decoding/decodingUtils.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
+import { decodeGeometry02, GeoLayout02, type Geometry02 } from "./geometryDecoder.ts";
+import { readVarint02 } from "./streamDecoder.ts";
 import type BitVector from "../vector/flat/bitVector.ts";
 import type { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 
@@ -8,25 +10,6 @@ import type { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 export const GEOMETRY_TYPE_MESH = 6;
 
 export type GeometryType02 = GEOMETRY_TYPE | typeof GEOMETRY_TYPE_MESH;
-
-/** The geometry layout, the low nibble of the layer layout byte. `0xF` is unassigned. */
-export enum GeoLayout02 {
-    Points = 0x0,
-    PointsDict = 0x1,
-    MultiPoints = 0x2,
-    MultiPointsDict = 0x3,
-    Lines = 0x4,
-    LinesDict = 0x5,
-    MultiLines = 0x6,
-    MultiLinesDict = 0x7,
-    Polygons = 0x8,
-    PolygonsDict = 0x9,
-    MultiPolygons = 0xa,
-    MultiPolygonsDict = 0xb,
-    TessPolygons = 0xc,
-    TessPolygonsWithOutlines = 0xd,
-    Meshes = 0xe,
-}
 
 /** The fields a v2 layer body starts with: its name, header byte, feature count and layout byte. */
 export interface LayerHeader02 {
@@ -52,8 +35,8 @@ export const SHARED_CODING_SHIFT = 4;
 /** The uniform geometry type nibble naming no type: the geometry section leads with a types stream. */
 export const TYPES_STREAM = 0;
 
-/** A v2 layer body, decoded as far as this decoder goes so far. */
-export interface Layer02 {
+/** The start of a v2 layer body, up to its geometry section. */
+export interface DecodedLayerHeader02 {
     header: LayerHeader02;
     /**
      * Presence fields that columns can share, at most 7, each with `featureCount` bits.
@@ -61,16 +44,38 @@ export interface Layer02 {
      */
     sharedPresence: BitVector[];
     /**
-     * The bytes not decoded yet, from the geometry section on.
+     * The bytes from the geometry section on.
      * A view into the input, not a copy.
-     *
-     * TODO: replace with the decoded sections as they are implemented.
      */
     rest: Uint8Array;
 }
 
-/** Reads a v2 layer body, the bytes after the `0x02` tag. */
+export interface Layer02 {
+    header: LayerHeader02;
+    sharedPresence: BitVector[];
+    geometry: Geometry02;
+}
+
+/**
+ * Reads a v2 layer body, the bytes after the `0x02` tag.
+ * Columns and m-values are not supported yet.
+ */
 export function decodeLayer02(body: Uint8Array): Layer02 {
+    const { header, sharedPresence, rest } = decodeLayerHeader02(body);
+    const offset = new IntWrapper(0);
+    const geometry = decodeGeometry02(rest, offset, header);
+    if (readVarint02(rest, offset, "column counts") !== 0) {
+        throw new Error("v2 columns are not supported yet");
+    }
+    const trailing = rest.length - offset.get();
+    if (trailing > 0) {
+        throw new Error(`The v2 layer body has trailing bytes after its last section, ${trailing} in all`);
+    }
+    return { header, sharedPresence, geometry };
+}
+
+/** Reads a v2 layer body up to its geometry section. */
+export function decodeLayerHeader02(body: Uint8Array): DecodedLayerHeader02 {
     let pos = 0;
     const readU8 = (what: string): number => {
         if (pos >= body.length) {
@@ -169,7 +174,6 @@ export function decodeLayer02(body: Uint8Array): Layer02 {
             geometryLayout,
         },
         sharedPresence,
-        // TODO: decode the geometry section, the columns and the m-value section.
         rest: body.subarray(pos),
     };
 }

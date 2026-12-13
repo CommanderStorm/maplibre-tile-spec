@@ -38,17 +38,6 @@ describe("encodePredicted02", () => {
         );
     });
 
-    it("writes the vertex of point.mlt as its payload", () => {
-        const header = {
-            startGuess: StartGuess02.Previous,
-            lineGuess: LineGuess02.Previous,
-            copies: false,
-            lineReferences: false,
-            runAligned: false,
-        };
-        expect(encodePredicted02(Int32Array.of(13, 42), [], [], header)).toEqual(Uint8Array.of(0x00, 0x54, 0x2a, 0x29));
-    });
-
     it("writes the line of line_diagonal_predicted.mlt as its payload under line guess 1", () => {
         const vertices = Int32Array.of(196, 3904, 292, 3808, 388, 3712, 484, 3616, 580, 3520, 676, 3424);
         const runs = [{ start: 0, length: 6, kind: RunKind02.Line }];
@@ -215,19 +204,6 @@ describe("encodePredicted02", () => {
                 0x2e,
                 0x17,
             ),
-        );
-    });
-
-    it("writes the points of points_run_aligned.mlt as its payload", () => {
-        const header = {
-            startGuess: StartGuess02.Previous,
-            lineGuess: LineGuess02.Previous,
-            copies: false,
-            lineReferences: false,
-            runAligned: true,
-        };
-        expect(encodePredicted02(Int32Array.of(13, 42, 11, 52, 71, 72, 61, 22), [], [0, 1, 2, 3], header)).toEqual(
-            Uint8Array.of(0x20, 0x55, 0x35, 0x29, 0x47, 0x0a, 0x88, 0x45, 0x27, 0x0e),
         );
     });
 

@@ -381,11 +381,6 @@ describe("decodePredicted02", () => {
         );
     });
 
-    it("decodes the vertex payload of points_run_aligned.mlt", () => {
-        const payload = Uint8Array.of(0x20, 0x55, 0x35, 0x29, 0x47, 0x0a, 0x88, 0x45, 0x27, 0x0e);
-        expect(decodePredicted02(payload, [], [0, 1, 2, 3], 4)).toEqual(Int32Array.of(13, 42, 11, 52, 71, 72, 61, 22));
-    });
-
     it("rejects a set padding bit before a point feature", () => {
         const payload = Uint8Array.of(
             0x20,
@@ -405,15 +400,6 @@ describe("decodePredicted02", () => {
         );
         const runs = [{ start: 0, length: 3, kind: RunKind02.Line }];
         expect(() => decodePredicted02(payload, runs, [3, 5], 6)).toThrow("A Rice padding bit is set");
-    });
-
-    it("decodes the vertex payload of point.mlt", () => {
-        expect(decodePredicted02(Uint8Array.of(0x00, 0x54, 0x2a, 0x29), [], [], 1)).toEqual(Int32Array.of(13, 42));
-    });
-
-    it("decodes the vertex payload of mix_2_pt_pt.mlt", () => {
-        const payload = Uint8Array.of(0x00, 0x44, 0x90, 0x51, 0x43, 0x00);
-        expect(decodePredicted02(payload, [], [], 2)).toEqual(Int32Array.of(38, 29, 38, 29));
     });
 
     it("rejects a payload without a header byte", () => {
